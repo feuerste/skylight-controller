@@ -1,0 +1,14 @@
+# Build directories and generated binaries
+build/
+*.bin
+*.elf
+*.o
+*.d
+
+# OS-specific files
+.DS_Store
+Thumbs.db
+
+# Arduino temporary files
+*.bak
+shelly_skylight.js
