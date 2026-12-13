@@ -17,8 +17,7 @@ This firmware runs directly on an in-wall **Shelly i4 Gen4** (ESP32-C6 microcont
 - **Original Remote Co-existence:** Passive BLE background sniffer listens to mesh broadcasts from the original factory remote (`0x7FFF`). Changes made by the remote are decrypted in real time, keeping the web UI and smart home status strictly in sync.
 - **Dual Wall Switch Modes (Configurable):**
   - **Latching Rocker Mode (Standard-Wippschalter):** Flip up or down to toggle the light on/off. Works immediately with standard wall switches without electrical replacement.
-  - **Momentary Push-Button Mode (Taster):** Single click to toggle, double-click to jump to favorite scene (e.g. *Relax*), hold to smoothly dim up/down.
-- **The 50-Cent Busch-Jaeger Spring Trick:** Convert existing Busch-Jaeger rocker switches into push-buttons in 30 seconds using an inexpensive official spring (`2020 US`).
+  - **Momentary Push-Button Mode (Taster):** Supports single or dual push-buttons (e.g., SW1 for scenes/dim down, SW2 for power toggle/favorite scene/dim up).
 - **Modern Responsive Web Dashboard:** Mobile-friendly dark-themed UI featuring live status badges, power toggles, scene selectors, pairing wizard, settings, and OTA firmware updater.
 - **REST API:** Simple JSON status endpoint (`/api/status`) and HTTP command triggers (`/cmd?action=toggle`) for seamless smart home integration.
 - **Dynamic Wi-Fi & NVS Configuration:** Wi-Fi credentials, switch mode, and passwords stored securely in flash storage (NVS) with an automatic Captive Portal / SoftAP fallback (`Skylight-Setup`).
@@ -34,8 +33,7 @@ This firmware runs directly on an in-wall **Shelly i4 Gen4** (ESP32-C6 microcont
 | **Microcontroller / Relay** | **Shelly Plus i4 Gen4** (ESP-Shelly-C68F / ESP32-C6) |
 | **USB-UART Flasher** | Waveshare CP2102 module (or FTDI / CH340) with 3.3V logic level |
 | **Header Pins** | 1.27 mm pitch header pins (or pogo pins) for the Shelly debug connector |
-| **Wall Switch** | Standard wall switch (rocker) or push-button (e.g., Busch-Jaeger Future Linear) |
-| **Optional Spring** | Busch-Jaeger Tastfeder (Art. No. `2020 US` / `2CKA000299A0032`) |
+| **Wall Switch** | Standard wall switch (rocker) or momentary push-button (1-gang or 2-gang, e.g., Busch-Jaeger Future Linear `2020 US` / `2020/4 US`) |
 
 ---
 
@@ -69,7 +67,7 @@ The Shelly i4 Gen4 exposes a small **1.27 mm debug header** on its back. Flashin
 
 ### Flashing via Arduino IDE or Arduino CLI
 
-1. Install ESP32 board support (version 3.0.0 or higher) in Arduino IDE / CLI.
+1. Install ESP32 board support (**version 3.x or 4.x**, tested with `3.3.13` and `4.0.0`) in Arduino IDE / CLI.
 2. Select target board: **ESP32C6 Dev Module**.
 3. Partition scheme: **Minimal SPIFFS (1.9MB APP with OTA / 190KB SPIFFS)**.
 4. Ground **GPIO9** and plug the USB adapter into your computer.
@@ -82,27 +80,13 @@ The Shelly i4 Gen4 exposes a small **1.27 mm debug header** on its back. Flashin
 
 ---
 
-## 💡 The 50-Cent Busch-Jaeger Spring Conversion Trick
-
-If your wall uses Busch-Jaeger switch inserts (e.g., standard Aus-/Wechselschalter **Modell 2000/6 US**):
-
-You **do not** need to buy expensive push-button inserts or re-wire your 230V backbox to get push-button features (dimming by holding, favorite scenes by double-clicking). Busch-Jaeger manufactures switch and button bases identically; only a small return spring is omitted in standard switches.
-
-1. Order a **Busch-Jaeger Tastfeder** (Part number: `2CKA000299A0032` / `2020 US`, costs ~0.50 €).
-2. Pull off the wall switch rocker and frame.
-3. Snap the small spring into the pre-molded slot on the switch insert.
-4. Snap the rocker back on. Your switch now automatically springs back to the center position!
-5. In the Shelly Web UI, select **Switch Input Type: Momentary Push-Button**.
-
----
-
 ## 🔗 Pairing with the Philips Skylight Panel
 
 The Philips Skylight BLE mesh controller allows up to **two paired remotes/controllers** at the same time. The firmware uses a custom unicast address (`0x7FFE`) so it does **not** overwrite the original remote (`0x7FFF`).
 
 1. Cut power to the Skylight ceiling panel (turn off wall switch or flip breaker).
 2. Wait 5 seconds, then restore power. The lamp enters a **15-second pairing window**.
-3. Open the Shelly Web Dashboard (`http://<shelly-ip>/`) or trigger pairing via wall switch (SW2 hold > 10s).
+3. Open the Shelly Web Dashboard (`http://<shelly-ip>/`) or trigger pairing via wall switch (SW1 hold > 10s).
 4. Click **"Transmit 10s Pairing Burst"**.
 5. The lamp will flash briefly to confirm successful pairing. Both your Shelly and the original remote can now control the panel simultaneously.
 
