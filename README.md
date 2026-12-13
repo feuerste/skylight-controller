@@ -146,12 +146,13 @@ Response:
 ```
 
 #### Command Endpoint
+All state-changing commands use `HTTP POST` and return the updated JSON status:
 ```http
-GET /cmd?action=toggle
-GET /cmd?action=dimup
-GET /cmd?action=dimdown
-GET /cmd?action=scene&id=4
-GET /cmd?action=pair
+POST /cmd?action=toggle
+POST /cmd?action=dimup
+POST /cmd?action=dimdown
+POST /cmd?action=scene&id=4
+POST /cmd?action=pair
 ```
 
 ---

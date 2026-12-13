@@ -77,32 +77,32 @@ label{font-size:13px;color:var(--muted);font-weight:500;display:block;}
 <div class="card" style="text-align:center;">
   <h1>Philips Skylight</h1>
   <p class="meta">Shelly i4 Gen4 (ESP32-C6) &bull; BLE Mesh</p>
-  <div><span class="badge %%BADGE_CLS%%">%%BADGE_TXT%%</span></div>
-  <p class="meta"><b>Active Scene:</b> %%SCENE_NAME%% (%%SCENE_ID%%)</p>
-  <p class="meta"><b>Last Activity:</b> %%LAST_ACTION%%</p>
+  <div><span id="pwr-badge" class="badge %%BADGE_CLS%%">%%BADGE_TXT%%</span></div>
+  <p class="meta"><b>Active Scene:</b> <span id="scn-txt">%%SCENE_NAME%% (%%SCENE_ID%%)</span></p>
+  <p class="meta"><b>Last Activity:</b> <span id="act-txt">%%LAST_ACTION%%</span></p>
 </div>
 <div class="card">
   <h3>Direct Control</h3>
   <div class="grid">
-    <a href="/cmd?action=toggle" class="btn b-pwr">%%PWR_BTN%%</a>
-    <a href="/cmd?action=dimup" class="btn b-dim">&#9650; Brightness Up</a>
-    <a href="/cmd?action=dimdown" class="btn b-dim">&#9660; Brightness Down</a>
+    <button id="pwr-btn" type="button" onclick="sendCmd('action=toggle')" class="btn b-pwr">%%PWR_BTN%%</button>
+    <button type="button" onclick="sendCmd('action=dimup')" class="btn b-dim">&#9650; Brightness Up</button>
+    <button type="button" onclick="sendCmd('action=dimdown')" class="btn b-dim">&#9660; Brightness Down</button>
   </div>
   <label style="margin-top:16px;">Select Scene:</label>
   <div class="grid-3">
-    <a href="/cmd?action=scene&id=1" class="btn b-scn">Refresh (1)</a>
-    <a href="/cmd?action=scene&id=2" class="btn b-scn">Energize (2)</a>
-    <a href="/cmd?action=scene&id=3" class="btn b-scn">Focus (3)</a>
-    <a href="/cmd?action=scene&id=4" class="btn b-scn">Relax (4)</a>
-    <a href="/cmd?action=scene&id=5" class="btn b-scn">Rest (5)</a>
-    <a href="/cmd?action=scene&id=6" class="btn b-scn">Auto Rhythm</a>
+    <button type="button" onclick="sendCmd('action=scene&amp;id=1')" class="btn b-scn">Refresh (1)</button>
+    <button type="button" onclick="sendCmd('action=scene&amp;id=2')" class="btn b-scn">Energize (2)</button>
+    <button type="button" onclick="sendCmd('action=scene&amp;id=3')" class="btn b-scn">Focus (3)</button>
+    <button type="button" onclick="sendCmd('action=scene&amp;id=4')" class="btn b-scn">Relax (4)</button>
+    <button type="button" onclick="sendCmd('action=scene&amp;id=5')" class="btn b-scn">Rest (5)</button>
+    <button type="button" onclick="sendCmd('action=scene&amp;id=6')" class="btn b-scn">Auto Rhythm</button>
   </div>
 </div>
 <div class="card">
   <h3>Pairing Wizard</h3>
   <div class="pair-box">
     <p class="meta" style="color:#fca5a5;"><b>1.</b> Power-cycle the Skylight panel (mains switch/breaker off, wait 5s, on).<br><b>2.</b> Within 15 seconds, trigger the pairing burst below:</p>
-    <a href="/cmd?action=pair" class="btn b-pair">Transmit 10s Pairing Burst</a>
+    <button id="pair-btn" type="button" onclick="runPair(this)" class="btn b-pair" style="width:100%;">Transmit 10s Pairing Burst</button>
   </div>
 </div>
 <div class="card">
@@ -129,7 +129,28 @@ label{font-size:13px;color:var(--muted);font-weight:500;display:block;}
     <input type="file" name="update" accept=".bin" required><br>
     <input type="submit" class="btn b-ota" value="Upload &amp; Flash Firmware">
   </form>
-</div></body></html>)rawliteral";
+</div>
+<script>
+async function sendCmd(q){
+  const r=await fetch('/cmd?'+q,{method:'POST'});
+  if(!r.ok)return;
+  const d=await r.json();
+  const b=document.getElementById('pwr-badge');
+  b.className='badge '+(d.power?'badge-on':'badge-off');
+  b.textContent=d.power?'LIGHT IS ON':'LIGHT IS OFF';
+  document.getElementById('pwr-btn').textContent=d.power?'Turn Light Off':'Turn Light On';
+  document.getElementById('scn-txt').textContent=d.scene_name+' ('+d.scene+')';
+  document.getElementById('act-txt').textContent=d.last_action;
+}
+async function runPair(btn){
+  btn.disabled=true;
+  btn.textContent='Transmitting 10s Pairing Burst...';
+  try{await sendCmd('action=pair');}finally{
+    btn.disabled=false;
+    btn.textContent='Transmit 10s Pairing Burst';
+  }
+}
+</script></body></html>)rawliteral";
 
 static String renderDashboard() {
   String html = FPSTR(HTML_TEMPLATE);
@@ -144,6 +165,19 @@ static String renderDashboard() {
   html.replace("%%SSID%%",       htmlEscape(g_cfg->ssid));
   html.replace("%%WEBPASS_HINT%%", g_cfg->auth_pass.length() > 0 ? "(password active, enter to change)" : "Leave blank to keep disabled");
   return html;
+}
+
+static String buildStatusJson() {
+  String json = "{";
+  json += "\"power\":" + String(g_state->power_on ? "true" : "false") + ",";
+  json += "\"scene\":" + String(g_state->scene) + ",";
+  json += "\"scene_name\":\"" + String(getSceneName(g_state->scene)) + "\",";
+  json += "\"switch_mode\":" + String(g_cfg->switch_mode) + ",";
+  json += "\"ip\":\"" + WiFi.localIP().toString() + "\",";
+  json += "\"rssi\":" + String(WiFi.RSSI()) + ",";
+  json += "\"last_action\":\"" + jsonEscape(g_state->last_action) + "\"";
+  json += "}";
+  return json;
 }
 
 static void startWiFi() {
@@ -198,21 +232,13 @@ void initWebPortal(AppConfig* cfg, LampState* state) {
 
   server.on("/api/status", HTTP_GET, []() {
     if (!checkAuth()) return;
-    String json = "{";
-    json += "\"power\":" + String(g_state->power_on ? "true" : "false") + ",";
-    json += "\"scene\":" + String(g_state->scene) + ",";
-    json += "\"scene_name\":\"" + String(getSceneName(g_state->scene)) + "\",";
-    json += "\"switch_mode\":" + String(g_cfg->switch_mode) + ",";
-    json += "\"ip\":\"" + WiFi.localIP().toString() + "\",";
-    json += "\"rssi\":" + String(WiFi.RSSI()) + ",";
-    json += "\"last_action\":\"" + jsonEscape(g_state->last_action) + "\"";
-    json += "}";
-    server.send(200, "application/json", json);
+    server.send(200, "application/json", buildStatusJson());
   });
 
-  server.on("/cmd", HTTP_GET, []() {
+  server.on("/cmd", HTTP_POST, []() {
     if (!checkAuth()) return;
     String act = server.arg("action");
+    bool valid = true;
     if (act == "toggle")       sendToggle();
     else if (act == "dimup")   sendDim(true);
     else if (act == "dimdown") sendDim(false);
@@ -220,9 +246,16 @@ void initWebPortal(AppConfig* cfg, LampState* state) {
     else if (act == "scene") {
       int id = server.arg("id").toInt();
       if (id >= 1 && id <= 6) sendScene(id);
+      else valid = false;
+    } else {
+      valid = false;
     }
-    server.sendHeader("Location", "/");
-    server.send(303);
+
+    if (!valid) {
+      server.send(400, "application/json", "{\"error\":\"Invalid command or scene id\"}");
+      return;
+    }
+    server.send(200, "application/json", buildStatusJson());
   });
 
   server.on("/settings", HTTP_POST, []() {
