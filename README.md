@@ -20,9 +20,34 @@ This firmware runs directly on an in-wall **Shelly i4 Gen4** (ESP32-C6 microcont
   - **Momentary Push-Button Mode (Taster):** Supports single or dual push-buttons (e.g., SW1 for scenes/dim down, SW2 for power toggle/favorite scene/dim up).
 - **Modern Responsive Web Dashboard:** Mobile-friendly dark-themed UI featuring live status badges, power toggles, scene selectors, pairing wizard, settings, and OTA firmware updater.
 - **REST API:** Simple JSON status endpoint (`/api/status`) and HTTP command triggers (`/cmd?action=toggle`) for seamless smart home integration.
-- **Dynamic Wi-Fi & NVS Configuration:** Wi-Fi credentials, switch mode, and passwords stored securely in flash storage (NVS) with an automatic Captive Portal / SoftAP fallback (`Skylight-Setup`).
+- **Dynamic Wi-Fi & NVS Configuration:** Wi-Fi credentials, switch mode, and passwords stored securely in flash storage (NVS) with an automatic Captive Portal / SoftAP fallback (`Skylight-Setup`), disabled modem sleep (`WiFi.setSleep(false)`), and an automatic Wi-Fi watchdog for 24/7 reliability.
 - **Security & Access Control:** Optional HTTP Basic Authentication for web interface/commands and password-protected ArduinoOTA.
 - **Flash Wear Leveling:** Sequence counter allocations cached in 256-step blocks, prolonging ESP32 flash memory endurance for decades of daily switching.
+
+---
+
+## 🧩 Project Structure
+
+| File | Responsibility |
+|---|---|
+| `skylight.ino` | Main entry point (`setup()` and `loop()`) |
+| `config.h` | Hardware pins, switch modes, BLE Mesh keys, `AppConfig` & `LampState` |
+| `storage.h/.cpp` | NVS persistence and wear-leveled 256-step sequence allocator |
+| `mesh_protocol.h/.cpp` | AES-128-CCM/ECB BLE Mesh TX/RX + ESP32 3.x / 4.x compatibility |
+| `switch_handler.h/.cpp` | Non-blocking debouncing and multi-action wall switch evaluation |
+| `web_portal.h/.cpp` | Wi-Fi/SoftAP, Watchdog, Web Dashboard, REST API, Auth & OTA |
+
+### Wall Switch Controls (Momentary Push-Button Mode)
+
+| Input | Action | Function |
+|---|---|---|
+| **SW1 (Left)** | Single click (if OFF) | Turn ON in last state |
+| | Single click (if ON) | Cycle scenes (`1` → `5`) |
+| | Hold (> 0.5s) | Smoothly dim **DOWN** |
+| | Hold (> 10s) | Transmit 10s pairing burst |
+| **SW2 (Right)** | Single click | Power **ON / OFF** (Toggle) |
+| | Double click | Jump to favorite scene (*Relax*) |
+| | Hold (> 0.5s) | Smoothly dim **UP** |
 
 ---
 
