@@ -15,6 +15,7 @@
 #endif
 
 #include <esp_bt.h>
+#include <esp_task_wdt.h>
 #include "host/ble_gap.h"
 #include "host/ble_hs.h"
 
@@ -359,6 +360,8 @@ void initMesh(LampState* state) {
     parseRawBleAdvertisement(advertisedDevice.getPayload(), advertisedDevice.getPayloadLength());
   });
   bleScan.setActiveScan(false);
+  bleScan.setInterval(100); // 100ms interval, 40ms window -> leaves 60% RF airtime for Wi-Fi
+  bleScan.setWindow(40);
   bleScan.start(0);
 #else
   BLEDevice::init("Shelly-Skylight");
@@ -367,6 +370,8 @@ void initMesh(LampState* state) {
   pBLEScan = BLEDevice::getScan();
   pBLEScan->setAdvertisedDeviceCallbacks(new SkylightBleObserver());
   pBLEScan->setActiveScan(false);
+  pBLEScan->setInterval(100); // 100ms interval, 40ms window -> leaves 60% RF airtime for Wi-Fi
+  pBLEScan->setWindow(40);
   pBLEScan->start(0, nullptr, false);
 #endif
 
@@ -416,6 +421,7 @@ void sendPairingBurst() {
     g_state->last_action = "Pairing burst transmitted";
   }
   for (int i = 1; i <= 20; i++) {
+    esp_task_wdt_reset();
     uint8_t tt = nextTransaction();
     uint8_t payload[11] = {
       0xCF, 0x11, 0x02, tt, 0x01,

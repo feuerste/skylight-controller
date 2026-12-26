@@ -23,6 +23,7 @@
  */
 
 #include <Arduino.h>
+#include <esp_task_wdt.h>
 #include "config.h"
 #include "storage.h"
 #include "mesh_protocol.h"
@@ -56,6 +57,17 @@ void setup() {
   initMesh(&state);
   initWebPortal(&config, &state);
 
+  // Enable 30s Hardware Task Watchdog so any radio/stack freeze self-recovers
+  esp_task_wdt_config_t twdt_cfg = {
+    .timeout_ms     = 30000,
+    .idle_core_mask = 0,
+    .trigger_panic  = true
+  };
+  if (esp_task_wdt_init(&twdt_cfg) == ESP_ERR_INVALID_STATE) {
+    esp_task_wdt_reconfigure(&twdt_cfg);
+  }
+  esp_task_wdt_add(NULL);
+
   Serial.println("==================================================");
   Serial.println(">> Shelly Skylight BLE Mesh Controller READY!");
   Serial.printf(">> Active Switch Mode: %s\n",
@@ -64,6 +76,7 @@ void setup() {
 }
 
 void loop() {
+  esp_task_wdt_reset();
   handleWebPortal();
   handleSerialConsole();
   updateSwitches(config, state);
