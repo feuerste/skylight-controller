@@ -360,7 +360,8 @@ void initMesh(LampState* state) {
     parseRawBleAdvertisement(advertisedDevice.getPayload(), advertisedDevice.getPayloadLength());
   });
   bleScan.setActiveScan(false);
-  bleScan.setInterval(100); // 100ms interval, 40ms window -> leaves 60% RF airtime for Wi-Fi
+  bleScan.setFilterDuplicates(false); // Prevent unbounded duplicateKeys vector growth
+  bleScan.setInterval(100);           // 100ms interval, 40ms window -> 60% RF airtime for Wi-Fi
   bleScan.setWindow(40);
   bleScan.start(0);
 #else
@@ -370,12 +371,24 @@ void initMesh(LampState* state) {
   pBLEScan = BLEDevice::getScan();
   pBLEScan->setAdvertisedDeviceCallbacks(new SkylightBleObserver());
   pBLEScan->setActiveScan(false);
-  pBLEScan->setInterval(100); // 100ms interval, 40ms window -> leaves 60% RF airtime for Wi-Fi
+  pBLEScan->setMaxResults(0);         // Do not cache discovered devices in RAM
+  pBLEScan->setInterval(100);         // 100ms interval, 40ms window -> 60% RF airtime for Wi-Fi
   pBLEScan->setWindow(40);
   pBLEScan->start(0, nullptr, false);
 #endif
 
   Serial.println("[BLE] Passive remote sniffer active.");
+}
+
+void updateMesh() {
+#if defined(ESP_ARDUINO_VERSION_MAJOR) && ESP_ARDUINO_VERSION_MAJOR >= 4
+  static unsigned long last_clear_ms = 0;
+  unsigned long now = millis();
+  if (now - last_clear_ms >= 5000) {
+    last_clear_ms = now;
+    BLE.getScan().clearResults();
+  }
+#endif
 }
 
 void sendToggle() {

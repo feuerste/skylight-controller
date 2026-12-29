@@ -13,21 +13,6 @@ static LampState* g_state = nullptr;
 static unsigned long wifi_disconnect_since = 0;
 static bool          wifi_reconnect_tried  = false;
 
-static String htmlEscape(const String& s) {
-  String out;
-  out.reserve(s.length());
-  for (size_t i = 0; i < s.length(); i++) {
-    char c = s[i];
-    if (c == '&')      out += "&amp;";
-    else if (c == '<') out += "&lt;";
-    else if (c == '>') out += "&gt;";
-    else if (c == '"') out += "&quot;";
-    else if (c == '\'') out += "&#39;";
-    else out += c;
-  }
-  return out;
-}
-
 static String jsonEscape(const String& s) {
   String out;
   out.reserve(s.length());
@@ -48,7 +33,8 @@ static bool checkAuth() {
   return true;
 }
 
-static const char HTML_TEMPLATE[] PROGMEM = R"rawliteral(<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
+// Static HTML split into <= 1.4 KB PROGMEM chunks (zero heap allocation, single-MSS TCP writes)
+static const char HTML_PART1[] PROGMEM = R"rawliteral(<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Philips Skylight Controller</title>
 <style>
@@ -73,18 +59,19 @@ input[type=checkbox]{width:auto;margin-right:8px;}
 label{font-size:13px;color:var(--muted);font-weight:500;display:block;}
 .meta{font-size:13px;color:var(--muted);margin:4px 0;}
 .pair-box{border:1px dashed var(--red);border-radius:12px;padding:16px;margin-top:8px;background:rgba(239,68,68,0.06);}
-</style></head><body>
-<div class="card" style="text-align:center;">
+</style></head><body>)rawliteral";
+
+static const char HTML_PART2[] PROGMEM = R"rawliteral(<div class="card" style="text-align:center;">
   <h1>Philips Skylight</h1>
   <p class="meta">Shelly i4 Gen4 (ESP32-C6) &bull; BLE Mesh</p>
-  <div><span id="pwr-badge" class="badge %%BADGE_CLS%%">%%BADGE_TXT%%</span></div>
-  <p class="meta"><b>Active Scene:</b> <span id="scn-txt">%%SCENE_NAME%% (%%SCENE_ID%%)</span></p>
-  <p class="meta"><b>Last Activity:</b> <span id="act-txt">%%LAST_ACTION%%</span></p>
+  <div><span id="pwr-badge" class="badge badge-off">Loading...</span></div>
+  <p class="meta"><b>Active Scene:</b> <span id="scn-txt">-</span></p>
+  <p class="meta"><b>Last Activity:</b> <span id="act-txt">-</span></p>
 </div>
 <div class="card">
   <h3>Direct Control</h3>
   <div class="grid">
-    <button id="pwr-btn" type="button" onclick="sendCmd('action=toggle')" class="btn b-pwr">%%PWR_BTN%%</button>
+    <button id="pwr-btn" type="button" onclick="sendCmd('action=toggle')" class="btn b-pwr">Toggle Light</button>
     <button type="button" onclick="sendCmd('action=dimup')" class="btn b-dim">&#9650; Brightness Up</button>
     <button type="button" onclick="sendCmd('action=dimdown')" class="btn b-dim">&#9660; Brightness Down</button>
   </div>
@@ -97,8 +84,9 @@ label{font-size:13px;color:var(--muted);font-weight:500;display:block;}
     <button type="button" onclick="sendCmd('action=scene&amp;id=5')" class="btn b-scn">Rest (5)</button>
     <button type="button" onclick="sendCmd('action=scene&amp;id=6')" class="btn b-scn">Auto Rhythm</button>
   </div>
-</div>
-<div class="card">
+</div>)rawliteral";
+
+static const char HTML_PART3[] PROGMEM = R"rawliteral(<div class="card">
   <h3>Pairing Wizard</h3>
   <div class="pair-box">
     <p class="meta" style="color:#fca5a5;"><b>1.</b> Power-cycle the Skylight panel (mains switch/breaker off, wait 5s, on).<br><b>2.</b> Within 15 seconds, trigger the pairing burst below:</p>
@@ -109,21 +97,22 @@ label{font-size:13px;color:var(--muted);font-weight:500;display:block;}
   <h3>Settings &amp; Configuration</h3>
   <form method="POST" action="/settings">
     <label>Switch Input Type:</label>
-    <select name="swmode">
-      <option value="1"%%SEL_LATCH%%>Latching Rocker Switch (Standard-Wippe)</option>
-      <option value="0"%%SEL_MOM%%>Momentary Push-Button (Taster)</option>
+    <select id="swmode" name="swmode">
+      <option value="1">Latching Rocker Switch (Standard-Wippe)</option>
+      <option value="0">Momentary Push-Button (Taster)</option>
     </select>
     <label>Wi-Fi Network (SSID):</label>
-    <input type="text" name="ssid" value="%%SSID%%" required>
+    <input id="ssid" type="text" name="ssid" required>
     <label>Wi-Fi Password (leave blank to keep current):</label>
     <input type="password" name="pass" placeholder="(unchanged)">
     <label>Web &amp; OTA Admin Password (leave blank to keep current):</label>
-    <input type="password" name="webpass" placeholder="%%WEBPASS_HINT%%">
+    <input id="webpass" type="password" name="webpass" placeholder="Leave blank to keep disabled">
     <label style="margin-bottom:12px;"><input type="checkbox" name="clear_webpass" value="1">Disable Web &amp; OTA password protection</label>
     <input type="submit" class="btn b-save" value="Save Settings &amp; Reboot">
   </form>
-</div>
-<div class="card">
+</div>)rawliteral";
+
+static const char HTML_PART4[] PROGMEM = R"rawliteral(<div class="card">
   <h3>OTA Firmware Update</h3>
   <form method="POST" action="/update" enctype="multipart/form-data">
     <input type="file" name="update" accept=".bin" required><br>
@@ -131,16 +120,26 @@ label{font-size:13px;color:var(--muted);font-weight:500;display:block;}
   </form>
 </div>
 <script>
-async function sendCmd(q){
-  const r=await fetch('/cmd?'+q,{method:'POST'});
-  if(!r.ok)return;
-  const d=await r.json();
+function applyStatus(d){
   const b=document.getElementById('pwr-badge');
   b.className='badge '+(d.power?'badge-on':'badge-off');
   b.textContent=d.power?'LIGHT IS ON':'LIGHT IS OFF';
   document.getElementById('pwr-btn').textContent=d.power?'Turn Light Off':'Turn Light On';
   document.getElementById('scn-txt').textContent=d.scene_name+' ('+d.scene+')';
   document.getElementById('act-txt').textContent=d.last_action;
+}
+async function loadState(){
+  const r=await fetch('/api/status');
+  if(!r.ok)return;
+  const d=await r.json();
+  applyStatus(d);
+  document.getElementById('swmode').value=String(d.switch_mode);
+  document.getElementById('ssid').value=d.ssid||'';
+  if(d.auth_enabled)document.getElementById('webpass').placeholder='(password active, enter to change)';
+}
+async function sendCmd(q){
+  const r=await fetch('/cmd?'+q,{method:'POST'});
+  if(r.ok)applyStatus(await r.json());
 }
 async function runPair(btn){
   btn.disabled=true;
@@ -150,21 +149,17 @@ async function runPair(btn){
     btn.textContent='Transmit 10s Pairing Burst';
   }
 }
+loadState();
 </script></body></html>)rawliteral";
 
-static String renderDashboard() {
-  String html = FPSTR(HTML_TEMPLATE);
-  html.replace("%%BADGE_CLS%%",  g_state->power_on ? "badge-on" : "badge-off");
-  html.replace("%%BADGE_TXT%%",  g_state->power_on ? "LIGHT IS ON" : "LIGHT IS OFF");
-  html.replace("%%SCENE_NAME%%", getSceneName(g_state->scene));
-  html.replace("%%SCENE_ID%%",   String(g_state->scene));
-  html.replace("%%LAST_ACTION%%", htmlEscape(g_state->last_action));
-  html.replace("%%PWR_BTN%%",    g_state->power_on ? "Turn Light Off" : "Turn Light On");
-  html.replace("%%SEL_LATCH%%",  g_cfg->switch_mode == SWITCH_MODE_LATCHING ? " selected" : "");
-  html.replace("%%SEL_MOM%%",    g_cfg->switch_mode == SWITCH_MODE_MOMENTARY ? " selected" : "");
-  html.replace("%%SSID%%",       htmlEscape(g_cfg->ssid));
-  html.replace("%%WEBPASS_HINT%%", g_cfg->auth_pass.length() > 0 ? "(password active, enter to change)" : "Leave blank to keep disabled");
-  return html;
+static void streamDashboard() {
+  server.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  server.send(200, "text/html", "");
+  server.sendContent_P(HTML_PART1);
+  server.sendContent_P(HTML_PART2);
+  server.sendContent_P(HTML_PART3);
+  server.sendContent_P(HTML_PART4);
+  server.sendContent("");
 }
 
 static String buildStatusJson() {
@@ -173,8 +168,12 @@ static String buildStatusJson() {
   json += "\"scene\":" + String(g_state->scene) + ",";
   json += "\"scene_name\":\"" + String(getSceneName(g_state->scene)) + "\",";
   json += "\"switch_mode\":" + String(g_cfg->switch_mode) + ",";
+  json += "\"ssid\":\"" + jsonEscape(g_cfg->ssid) + "\",";
+  json += "\"auth_enabled\":" + String(g_cfg->auth_pass.length() > 0 ? "true" : "false") + ",";
   json += "\"ip\":\"" + WiFi.localIP().toString() + "\",";
   json += "\"rssi\":" + String(WiFi.RSSI()) + ",";
+  json += "\"free_heap\":" + String(ESP.getFreeHeap()) + ",";
+  json += "\"uptime_s\":" + String(millis() / 1000) + ",";
   json += "\"last_action\":\"" + jsonEscape(g_state->last_action) + "\"";
   json += "}";
   return json;
@@ -227,7 +226,7 @@ void initWebPortal(AppConfig* cfg, LampState* state) {
 
   server.on("/", HTTP_GET, []() {
     if (!checkAuth()) return;
-    server.send(200, "text/html", renderDashboard());
+    streamDashboard();
   });
 
   server.on("/api/status", HTTP_GET, []() {
