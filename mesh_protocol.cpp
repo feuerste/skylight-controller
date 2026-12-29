@@ -10,11 +10,11 @@
   #include <BLEDevice.h>
   #include <BLEScan.h>
   #include <BLEAdvertisedDevice.h>
+  #include <esp_bt.h>
   #include <mbedtls/ccm.h>
   #include <mbedtls/aes.h>
 #endif
 
-#include <esp_bt.h>
 #include <esp_task_wdt.h>
 #include "host/ble_gap.h"
 #include "host/ble_hs.h"
@@ -143,7 +143,6 @@ static void processRemotePayload(uint16_t src, uint32_t seq, const uint8_t* payl
     return;
   }
   g_state->last_remote_seq = seq;
-  g_state->last_remote_ms  = millis();
 
   // Opcode 0xC8 = Power Toggle or Dimming
   if (payload[0] == 0xC8 && len >= 7) {

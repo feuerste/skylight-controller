@@ -24,8 +24,7 @@ enum SwitchMode {
 // ============================================================================
 // 3. PHILIPS SKYLIGHT BLE MESH CONSTANTS & FACTORY KEYS
 // ============================================================================
-static const uint16_t SOURCE_ADDR = 0x7FFE; // Custom unicast address for Shelly
-static const uint16_t REMOTE_ADDR = 0x7FFF; // Factory remote control address
+static const uint16_t SOURCE_ADDR = 0x7FFE; // Custom unicast address for Shelly (factory remote is 0x7FFF)
 static const uint16_t DEST_ADDR   = 0xFFFF; // Broadcast to all mesh nodes
 
 static const uint8_t APP_KEY[16] = {0}; // All-zeros application key
@@ -54,11 +53,10 @@ struct AppConfig {
 };
 
 struct LampState {
-  bool          power_on;
-  uint8_t       scene;           // 1..6
-  uint32_t      last_remote_seq;
-  unsigned long last_remote_ms;
-  String        last_action;
+  bool     power_on;
+  uint8_t  scene;           // 1..6
+  uint32_t last_remote_seq;
+  String   last_action;
 };
 
 inline const char* getSceneName(uint8_t sc) {

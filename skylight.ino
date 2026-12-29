@@ -35,7 +35,6 @@ static LampState state = {
   true,                 // power_on (assumed ON at startup)
   4,                    // default scene (Relax)
   0,                    // last_remote_seq
-  0,                    // last_remote_ms
   "System initialized"  // last_action
 };
 
