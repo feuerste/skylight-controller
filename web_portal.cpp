@@ -6,59 +6,12 @@
 #include <ArduinoOTA.h>
 #include <WebServer.h>
 #include <Update.h>
-#include <ping/ping_sock.h>
-#include <lwip/ip_addr.h>
 
 static WebServer  server(80);
 static AppConfig* g_cfg   = nullptr;
 static LampState* g_state = nullptr;
 static unsigned long wifi_disconnect_since = 0;
 static bool          wifi_reconnect_tried  = false;
-
-// Asynchronous gateway ICMP reachability probe (detects zombie Wi-Fi links)
-static esp_ping_handle_t ping_hdl          = nullptr;
-static volatile bool     ping_in_progress  = false;
-static volatile bool     ping_finished     = false;
-static volatile bool     ping_succeeded    = false;
-static unsigned long     last_gw_probe_ms  = 0;
-static uint8_t           gw_fail_count     = 0;
-
-static void onPingSuccess(esp_ping_handle_t hdl, void* args) {
-  ping_succeeded = true;
-}
-
-static void onPingEnd(esp_ping_handle_t hdl, void* args) {
-  ping_finished = true;
-}
-
-static void startGatewayProbe() {
-  if (ping_in_progress || ping_hdl != nullptr) return;
-  IPAddress gw = WiFi.gatewayIP();
-  if (gw == IPAddress(0, 0, 0, 0)) return;
-
-  esp_ping_config_t cfg = ESP_PING_DEFAULT_CONFIG();
-  cfg.count       = 1;
-  cfg.interval_ms = 1000;
-  cfg.timeout_ms  = 1500;
-  cfg.data_size   = 32;
-  cfg.target_addr.type = IPADDR_TYPE_V4;
-  ip4_addr_set_u32(ip_2_ip4(&cfg.target_addr), (uint32_t)gw);
-
-  esp_ping_callbacks_t cbs = {};
-  cbs.on_ping_success = onPingSuccess;
-  cbs.on_ping_end     = onPingEnd;
-
-  ping_succeeded   = false;
-  ping_finished    = false;
-  ping_in_progress = true;
-
-  if (esp_ping_new_session(&cfg, &cbs, &ping_hdl) == ESP_OK) {
-    esp_ping_start(ping_hdl);
-  } else {
-    ping_hdl         = nullptr;
-    ping_in_progress = false;
-  }
-}
 
 static String htmlEscape(const String& s) {
   String out;
@@ -364,41 +317,11 @@ void handleWebPortal() {
 
   if (!g_cfg || g_cfg->ssid.length() == 0) return;
 
-  unsigned long now = millis();
-
-  // Handle completed gateway ICMP probe
-  if (ping_in_progress && ping_finished) {
-    if (ping_hdl) {
-      esp_ping_stop(ping_hdl);
-      esp_ping_delete_session(ping_hdl);
-      ping_hdl = nullptr;
-    }
-    ping_in_progress = false;
-
-    if (ping_succeeded) {
-      gw_fail_count = 0;
-    } else {
-      gw_fail_count++;
-      Serial.printf("[WIFI] Watchdog: Gateway unreachable (%u/4)\n", gw_fail_count);
-      if (gw_fail_count == 2) {
-        Serial.println("[WIFI] Watchdog: Reconnecting Wi-Fi...");
-        WiFi.reconnect();
-      } else if (gw_fail_count >= 4) {
-        Serial.println("[WIFI] Watchdog: Gateway unreachable 4x, rebooting controller...");
-        ESP.restart();
-      }
-    }
-  }
-
-  // Trigger periodic gateway probe every 2 minutes while connected
   if (WiFi.status() == WL_CONNECTED) {
     wifi_disconnect_since = 0;
     wifi_reconnect_tried  = false;
-    if (now - last_gw_probe_ms >= 120000) {
-      last_gw_probe_ms = now;
-      startGatewayProbe();
-    }
   } else {
+    unsigned long now = millis();
     if (wifi_disconnect_since == 0) {
       wifi_disconnect_since = now;
     } else if (!wifi_reconnect_tried && (now - wifi_disconnect_since >= 60000)) {
