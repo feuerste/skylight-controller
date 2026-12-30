@@ -17,7 +17,7 @@ This firmware runs directly on an in-wall **Shelly i4 Gen4** (ESP32-C6 microcont
 - **Original Remote Co-existence:** Passive BLE background sniffer listens to mesh broadcasts from the original factory remote (`0x7FFF`). Changes made by the remote are decrypted in real time, keeping the web UI and smart home status strictly in sync.
 - **Dual Wall Switch Modes (Configurable):**
   - **Latching Rocker Mode (Standard-Wippschalter):** Flip up or down to toggle the light on/off. Works immediately with standard wall switches without electrical replacement.
-  - **Momentary Push-Button Mode (Taster):** Supports single or dual push-buttons (e.g., SW1 for scenes/dim down, SW2 for power toggle/favorite scene/dim up).
+  - **Momentary Push-Button Mode (Taster):** Supports single or dual push-buttons (e.g., SW1 for power toggle/favorite scene/dim up, SW2 for scenes/dim down).
 - **Modern Responsive Web Dashboard:** Mobile-friendly dark-themed UI featuring live status badges, power toggles, scene selectors, pairing wizard, settings, and OTA firmware updater.
 - **REST API:** Simple JSON status endpoint (`/api/status`) and HTTP command triggers (`/cmd?action=toggle`) for seamless smart home integration.
 - **Dynamic Wi-Fi & NVS Configuration:** Wi-Fi credentials, switch mode, and passwords stored securely in flash storage (NVS) with an automatic Captive Portal / SoftAP fallback (`Skylight-Setup`), disabled modem sleep (`WiFi.setSleep(false)`), and an automatic Wi-Fi watchdog for 24/7 reliability.
@@ -41,13 +41,13 @@ This firmware runs directly on an in-wall **Shelly i4 Gen4** (ESP32-C6 microcont
 
 | Input | Action | Function |
 |---|---|---|
-| **SW1 (Left)** | Single click (if OFF) | Turn ON in last state |
+| **SW1** | Single click | Power **ON / OFF** (Toggle) |
+| | Double click | Jump to favorite scene (*Relax*) |
+| | Hold (> 0.5s) | Smoothly dim **UP** |
+| **SW2** | Single click (if OFF) | Turn ON in last state |
 | | Single click (if ON) | Cycle scenes (`1` → `5`) |
 | | Hold (> 0.5s) | Smoothly dim **DOWN** |
 | | Hold (> 10s) | Transmit 10s pairing burst |
-| **SW2 (Right)** | Single click | Power **ON / OFF** (Toggle) |
-| | Double click | Jump to favorite scene (*Relax*) |
-| | Hold (> 0.5s) | Smoothly dim **UP** |
 
 ---
 
@@ -111,7 +111,7 @@ The Philips Skylight BLE mesh controller allows up to **two paired remotes/contr
 
 1. Cut power to the Skylight ceiling panel (turn off wall switch or flip breaker).
 2. Wait 5 seconds, then restore power. The lamp enters a **15-second pairing window**.
-3. Open the Shelly Web Dashboard (`http://<shelly-ip>/`) or trigger pairing via wall switch (SW1 hold > 10s).
+3. Open the Shelly Web Dashboard (`http://<shelly-ip>/`) or trigger pairing via wall switch (SW2 hold > 10s).
 4. Click **"Transmit 10s Pairing Burst"**.
 5. The lamp will flash briefly to confirm successful pairing. Both your Shelly and the original remote can now control the panel simultaneously.
 
