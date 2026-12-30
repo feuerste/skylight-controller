@@ -174,6 +174,8 @@ static String buildStatusJson() {
   json += "\"rssi\":" + String(WiFi.RSSI()) + ",";
   json += "\"free_heap\":" + String(ESP.getFreeHeap()) + ",";
   json += "\"uptime_s\":" + String(millis() / 1000) + ",";
+  json += "\"sw1\":" + String(digitalRead(PIN_SW1)) + ",";
+  json += "\"sw2\":" + String(digitalRead(PIN_SW2)) + ",";
   json += "\"last_action\":\"" + jsonEscape(g_state->last_action) + "\"";
   json += "}";
   return json;

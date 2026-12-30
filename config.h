@@ -5,12 +5,18 @@
 // ============================================================================
 // 1. HARDWARE PIN DEFINITIONS
 // ============================================================================
-#if defined(CONFIG_IDF_TARGET_ESP32C6) || defined(ARDUINO_ESP32C6_DEV)
-  static const int PIN_SW1 = 10; // Shelly i4 Gen4 SW1 (Left button / Main switch)
-  static const int PIN_SW2 = 7;  // Shelly i4 Gen4 SW2 (Right button / Secondary)
+#if defined(ARDUINO_XIAO_ESP32C6)
+  static const int PIN_SW1         = 0;            // Seeed XIAO ESP32-C6 D0
+  static const int PIN_SW2         = 1;            // Seeed XIAO ESP32-C6 D1
+  static const int SW_INPUT_MODE   = INPUT_PULLUP; // Bench buttons to GND
+  static const int SW_ACTIVE_LEVEL = LOW;
 #else
-  static const int PIN_SW1 = 0;  // Seeed XIAO ESP32-C6 D0
-  static const int PIN_SW2 = 1;  // Seeed XIAO ESP32-C6 D1
+  // Shelly i4 Gen4 (ESP-Shelly-C68F): mains-referenced inputs are active-HIGH
+  // with hardware bias (do NOT enable internal pull-up!)
+  static const int PIN_SW1         = 10;           // Shelly i4 Gen4 SW1 (Left button)
+  static const int PIN_SW2         = 7;            // Shelly i4 Gen4 SW2 (Right button)
+  static const int SW_INPUT_MODE   = INPUT;
+  static const int SW_ACTIVE_LEVEL = HIGH;
 #endif
 
 // ============================================================================
